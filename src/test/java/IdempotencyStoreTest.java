@@ -1,9 +1,11 @@
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -39,25 +41,33 @@ public class IdempotencyStoreTest {
 
     @Test
     void exactlyOneWinner() throws InterruptedException{
-        CountDownLatch latch = new CountDownLatch(100);
-        List<ClaimResult> results = new ArrayList<>();
+        int threads = 100;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(threads);
+        AtomicInteger winners = new AtomicInteger();
 
-        for(int i = 0; i < 100;i++){
-            results.add(IdempotencyStore.claim("blunt"));
-            latch.countDown();
+        for(int i = 0; i < threads; i++){
+            pool.submit(() ->{
+                try {
+                    start.await();
+                    ClaimResult result = IdempotencyStore.claim("blunt");  
+                    if(result.keyStatus() == ClaimResult.KeyStatus.FRESH){
+                        winners.getAndAdd(1);
+                    }
+                } finally{
+                    done.countDown();
+                }
+
+                return null;
+            });
         }
 
-        if(latch.await(1000, TimeUnit.MILLISECONDS)){
-        }
+        start.countDown();
 
-        int winnerCount = 0;
+        assertTrue(done.await(2000, TimeUnit.MILLISECONDS), "threads didn't finish on time");
+        pool.shutdownNow();
 
-        for(int i = 0; i < 100; i++){
-            if(results.get(0).keyStatus() == ClaimResult.KeyStatus.FRESH){
-                winnerCount++;
-            }
-        }
-
-        assertEquals(1, winnerCount);
+        assertEquals(1, winners.get());
     }
 }
