@@ -1,0 +1,27 @@
+package com.idempotency.cli;
+
+import com.idempotency.ClaimResult;
+import com.idempotency.IdempotencyStore;
+
+import picocli.CommandLine.Command;
+import picocli.CommandLine.Option;
+
+@Command(name = "claim")
+public class Claim implements Runnable {
+
+    @Option(names = { "-k", "--key" }, required = true)
+    private String key;
+
+    @Override
+    public void run() {
+        ClaimResult result = IdempotencyStore.claim(key);
+
+        System.out.println("Status: " + result.keyStatus() + " ,Result: "
+                + (result.result().isBlank() && !(result.keyStatus() == ClaimResult.KeyStatus.COMPLETED)
+                        ? "No yet completed"
+                        : result.result())
+                + " ,Token: "
+                + (result.id().isBlank() && !(result.keyStatus() == ClaimResult.KeyStatus.FRESH) ? "No Token"
+                        : result.id()));
+    }
+}

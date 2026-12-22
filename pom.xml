@@ -4,11 +4,11 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.rateguard</groupId>
-    <artifactId>rateguard</artifactId>
+    <groupId>com.idempotency</groupId>
+    <artifactId>idempotency</artifactId>
     <version>1.0-SNAPSHOT</version>
 
-    <name>rateguard</name>
+    <name>Idempotency</name>
     <!-- FIXME change it to the project's website -->
     <url>http://www.example.com</url>
 
@@ -91,7 +91,7 @@
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.5.0</version>
                 <configuration>
-                    <mainClass>com.rateguard.cli.Main</mainClass>
+                    <mainClass>com.idempotency.cli.Main</mainClass>
                 </configuration>
             </plugin>
         </plugins>
