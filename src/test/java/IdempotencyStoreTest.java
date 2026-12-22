@@ -1,3 +1,4 @@
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -118,5 +119,33 @@ public class IdempotencyStoreTest {
 
         boolean secondComplete = IdempotencyStore.complete("blunt", "bye", result.id());
         assertFalse(secondComplete);
+    }
+
+    @Test
+    void releaseTest(){
+        ClaimResult a = IdempotencyStore.claim("blunt");
+        assertEquals(ClaimResult.KeyStatus.FRESH, a.keyStatus());
+
+        boolean fakeRelease = IdempotencyStore.release("blunt", UUID.randomUUID().toString());
+        assertFalse(fakeRelease);
+
+        boolean aRelease = IdempotencyStore.release("blunt", a.id());
+        assertTrue(aRelease);
+
+        ClaimResult b = IdempotencyStore.claim("blunt");
+        assertEquals(ClaimResult.KeyStatus.FRESH, b.keyStatus());
+
+        boolean bComplete1 = IdempotencyStore.complete("blunt", "hey", b.id());
+        assertTrue(bComplete1);
+
+        boolean bRelease = IdempotencyStore.release("blunt", b.id());
+        assertFalse(bRelease);
+
+        boolean bComplete2 = IdempotencyStore.complete("blunt", "bye", b.id());
+        assertFalse(bComplete2);
+
+        ClaimResult c = IdempotencyStore.claim("blunt");
+        assertEquals("hey", c.result());
+        assertEquals(ClaimResult.KeyStatus.COMPLETED, c.keyStatus());
     }
 }
