@@ -1,6 +1,7 @@
 package com.idempotency;
 
 import java.util.List;
+import java.util.UUID;
 
 import com.idempotency.ClaimResult.KeyStatus;
 import com.idempotency.redis.RedisClient;
@@ -18,22 +19,23 @@ public class IdempotencyStore {
     public static ClaimResult claim(String key) {
         try (Jedis j = RedisClient.get()) {
             String redisKey = prefixKey + key;
-            String result = (String) j.eval(claimScript, List.of(redisKey), List.of(String.valueOf(claimExpireIn)));
+            String id = UUID.randomUUID().toString();
+            String result = (String) j.eval(claimScript, List.of(redisKey), List.of(String.valueOf(claimExpireIn), id));
 
             String[] parts = result.split("\t", 2);
 
             long code = Long.parseLong(parts[0]);
 
             KeyStatus status = code == 1 ? KeyStatus.COMPLETED : (code == -1 ? KeyStatus.IN_PROGRESS : KeyStatus.FRESH);
-            return new ClaimResult(status, code == 1 ? parts[1] : "");
+            return new ClaimResult(status, code == 1 ? parts[1] : "", code == 0 ? id : "");
         }
     }
 
-    public static boolean complete(String key, String output) {
+    public static boolean complete(String key, String output, String id) {
         try (Jedis j = RedisClient.get()) {
             String redisKey = prefixKey + key;
             Number result = (Number) j.eval(completeScript, List.of(redisKey),
-                    List.of(output, String.valueOf(completeExpireIn)));
+                    List.of(output, String.valueOf(completeExpireIn), id));
 
             return result.longValue() == 1;
         }

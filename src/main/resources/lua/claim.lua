@@ -1,5 +1,6 @@
 local key = KEYS[1]
 local expireIn = tonumber(ARGV[1])
+local id = ARGV[2]
 
 local exists = redis.call("EXISTS", key)
 
@@ -13,6 +14,7 @@ if exists == 1 then
     return "-1"
 else
     redis.call("HSET", key, "state" , "IN_PROGRESS");
+    redis.call("HSET", key, "owner", id);
     redis.call("EXPIRE", key , expireIn);
     return "0"
 end

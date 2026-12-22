@@ -5,6 +5,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,22 +41,22 @@ public class IdempotencyStoreTest {
     }
 
     @Test
-    void exactlyOneWinner() throws InterruptedException{
+    void exactlyOneWinner() throws InterruptedException {
         int threads = 100;
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         CountDownLatch start = new CountDownLatch(1);
         CountDownLatch done = new CountDownLatch(threads);
         AtomicInteger winners = new AtomicInteger();
 
-        for(int i = 0; i < threads; i++){
-            pool.submit(() ->{
+        for (int i = 0; i < threads; i++) {
+            pool.submit(() -> {
                 try {
                     start.await();
-                    ClaimResult result = IdempotencyStore.claim("blunt");  
-                    if(result.keyStatus() == ClaimResult.KeyStatus.FRESH){
+                    ClaimResult result = IdempotencyStore.claim("blunt");
+                    if (result.keyStatus() == ClaimResult.KeyStatus.FRESH) {
                         winners.getAndAdd(1);
                     }
-                } finally{
+                } finally {
                     done.countDown();
                 }
 
@@ -72,18 +73,50 @@ public class IdempotencyStoreTest {
     }
 
     @Test
-    void completeTest(){
+    void completeTest() {
         ClaimResult result = IdempotencyStore.claim("blunt");
         assertEquals(ClaimResult.KeyStatus.FRESH, result.keyStatus());
 
-        boolean complete = IdempotencyStore.complete("blunt", "Hey");
+        boolean complete = IdempotencyStore.complete("blunt", "Hey", result.id());
         assertTrue(complete);
 
-        try(Jedis j = RedisClient.get()){
+        try (Jedis j = RedisClient.get()) {
             String redisKey = IdempotencyStore.prefixKey + "blunt";
             assertEquals("COMPLETED", j.hget(redisKey, "state"));
             assertEquals("Hey", j.hget(redisKey, "result"));
-            assertTrue( j.ttl(redisKey) > 10);
+            assertTrue(j.ttl(redisKey) > 10);
         }
+    }
+
+    @Test
+    void ownershipTest() {
+        try (Jedis j = RedisClient.get()) {
+
+            String redisKey = IdempotencyStore.prefixKey + "blunt";
+            ClaimResult a = IdempotencyStore.claim("blunt");
+            assertEquals(ClaimResult.KeyStatus.FRESH, a.keyStatus());
+
+            j.del(redisKey);
+
+            ClaimResult b = IdempotencyStore.claim("blunt");
+            assertEquals(ClaimResult.KeyStatus.FRESH, b.keyStatus());
+
+            boolean aComplete = IdempotencyStore.complete("blunt", "hi", a.id());
+            assertFalse(aComplete);
+
+        }
+    }
+
+    @Test
+    void stopSecondCompleteTest(){
+
+        ClaimResult result = IdempotencyStore.claim("blunt");
+        assertEquals(ClaimResult.KeyStatus.FRESH, result.keyStatus());
+
+        boolean firstComplete = IdempotencyStore.complete("blunt", "hey", result.id());
+        assertTrue(firstComplete);
+
+        boolean secondComplete = IdempotencyStore.complete("blunt", "bye", result.id());
+        assertFalse(secondComplete);
     }
 }
