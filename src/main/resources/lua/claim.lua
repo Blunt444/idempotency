@@ -4,9 +4,15 @@ local expireIn = tonumber(ARGV[1])
 local exists = redis.call("EXISTS", key)
 
 if exists == 1 then
-    return 1
+    local state = redis.call("HGET", key , "state");
+
+    if state == "COMPLETED" then
+        local output = redis.call("HGET", key, "result");
+        return "1\t" .. output
+    end
+    return "-1"
 else
     redis.call("HSET", key, "state" , "IN_PROGRESS");
     redis.call("EXPIRE", key , expireIn);
-    return 0
+    return "0"
 end

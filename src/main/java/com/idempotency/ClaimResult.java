@@ -1,8 +1,9 @@
 package com.idempotency;
 
-public record ClaimResult(KeyStatus keyStatus) {
+public record ClaimResult(KeyStatus keyStatus, String result) {
     public enum KeyStatus{
         FRESH,
-        REPEATED
+        IN_PROGRESS,
+        COMPLETED
     }
 }

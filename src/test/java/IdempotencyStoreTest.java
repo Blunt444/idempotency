@@ -36,7 +36,7 @@ public class IdempotencyStoreTest {
         assertEquals(ClaimResult.KeyStatus.FRESH, result.keyStatus());
 
         result = IdempotencyStore.claim("blunt");
-        assertEquals(ClaimResult.KeyStatus.REPEATED, result.keyStatus());
+        assertEquals(ClaimResult.KeyStatus.IN_PROGRESS, result.keyStatus());
     }
 
     @Test

@@ -18,10 +18,14 @@ public class IdempotencyStore {
     public static ClaimResult claim(String key) {
         try (Jedis j = RedisClient.get()) {
             String redisKey = prefixKey + key;
-            Number result = (Number) j.eval(claimScript, List.of(redisKey), List.of(String.valueOf(claimExpireIn)));
+            String result = (String) j.eval(claimScript, List.of(redisKey), List.of(String.valueOf(claimExpireIn)));
 
-            KeyStatus status = result.longValue() == 1 ? KeyStatus.REPEATED : KeyStatus.FRESH;
-            return new ClaimResult(status);
+            String[] parts = result.split("\t", 2);
+
+            long code = Long.parseLong(parts[0]);
+
+            KeyStatus status = code == 1 ? KeyStatus.COMPLETED : (code == -1 ? KeyStatus.IN_PROGRESS : KeyStatus.FRESH);
+            return new ClaimResult(status, code == 1 ? parts[1] : "");
         }
     }
 
