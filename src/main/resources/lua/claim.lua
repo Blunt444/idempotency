@@ -6,6 +6,7 @@ local exists = redis.call("EXISTS", key)
 if exists == 1 then
     return 1
 else
-    redis.call("SET", key, "", "EX", expireIn);
+    redis.call("HSET", key, "state" , "IN_PROGRESS");
+    redis.call("EXPIRE", key , expireIn);
     return 0
 end

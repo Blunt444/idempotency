@@ -70,4 +70,20 @@ public class IdempotencyStoreTest {
 
         assertEquals(1, winners.get());
     }
+
+    @Test
+    void completeTest(){
+        ClaimResult result = IdempotencyStore.claim("blunt");
+        assertEquals(ClaimResult.KeyStatus.FRESH, result.keyStatus());
+
+        boolean complete = IdempotencyStore.complete("blunt", "Hey");
+        assertTrue(complete);
+
+        try(Jedis j = RedisClient.get()){
+            String redisKey = IdempotencyStore.prefixKey + "blunt";
+            assertEquals("COMPLETED", j.hget(redisKey, "state"));
+            assertEquals("Hey", j.hget(redisKey, "result"));
+            assertTrue( j.ttl(redisKey) > 10);
+        }
+    }
 }
