@@ -10,7 +10,7 @@ import redis.clients.jedis.Jedis;
 
 public class IdempotencyStore {
     public static final String prefixKey = "idem:key:";
-    private static final int claimExpireIn = 10;
+    private static final int claimExpireIn = 20;
     private static final int completeExpireIn = 2000;
 
     private static final String claimScript = LoadScript.loadScript("/lua/claim.lua");
