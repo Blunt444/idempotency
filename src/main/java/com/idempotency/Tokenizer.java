@@ -6,7 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class Tokenizer {
-    private final static Pattern pattern = Pattern.compile("\\\"([^\\\"]*)\\\"|'([^']*)'|(\\\\S+)");
+    private final static Pattern pattern = Pattern.compile("\\\"([^\\\"]*)\\\"|'([^']*)'|(\\S+)");
 
     public static List<String> tokenize(String command) {
         List<String> list = new ArrayList<>();

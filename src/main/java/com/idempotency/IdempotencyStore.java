@@ -1,5 +1,9 @@
 package com.idempotency;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 
@@ -17,17 +21,30 @@ public class IdempotencyStore {
     private static final String completeScript = LoadScript.loadScript("/lua/complete.lua");
     private static final String releaseScript = LoadScript.loadScript("/lua/release.lua");
 
-    public static ClaimResult claim(String key) {
+    public static ClaimResult claim(String key, String body) {
         try (Jedis j = RedisClient.get()) {
             String redisKey = prefixKey + key;
             String id = UUID.randomUUID().toString();
-            String result = (String) j.eval(claimScript, List.of(redisKey), List.of(String.valueOf(claimExpireIn), id));
+
+            MessageDigest digest;
+
+            try {
+                digest = MessageDigest.getInstance("SHA-256");
+            } catch (NoSuchAlgorithmException e) {
+                throw new IllegalStateException("No Such algorithm ", e);
+            }
+
+            byte[] hashBytes = digest.digest(body.getBytes(StandardCharsets.UTF_8));
+
+            String result = (String) j.eval(claimScript, List.of(redisKey),
+                    List.of(String.valueOf(claimExpireIn), id, HexFormat.of().formatHex(hashBytes)));
 
             String[] parts = result.split("\t", 2);
 
             long code = Long.parseLong(parts[0]);
 
-            KeyStatus status = code == 1 ? KeyStatus.COMPLETED : (code == -1 ? KeyStatus.IN_PROGRESS : KeyStatus.FRESH);
+            KeyStatus status = code == 1 ? KeyStatus.COMPLETED
+                    : (code == -1 ? KeyStatus.IN_PROGRESS : (code == -2 ? KeyStatus.MISMATCH : KeyStatus.FRESH));
             return new ClaimResult(status, code == 1 ? parts[1] : "", code == 0 ? id : "");
         }
     }

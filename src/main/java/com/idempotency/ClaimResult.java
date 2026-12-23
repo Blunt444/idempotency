@@ -4,6 +4,7 @@ public record ClaimResult(KeyStatus keyStatus, String result, String id) {
     public enum KeyStatus{
         FRESH,
         IN_PROGRESS,
-        COMPLETED
+        COMPLETED,
+        MISMATCH
     }
 }

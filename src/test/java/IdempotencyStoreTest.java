@@ -28,16 +28,16 @@ public class IdempotencyStoreTest {
 
     @Test
     void freshTest() {
-        ClaimResult result = IdempotencyStore.claim("blunt");
+        ClaimResult result = IdempotencyStore.claim("blunt", "123");
         assertEquals(ClaimResult.KeyStatus.FRESH, result.keyStatus());
     }
 
     @Test
     void repeatedStatusTest() {
-        ClaimResult result = IdempotencyStore.claim("blunt");
+        ClaimResult result = IdempotencyStore.claim("blunt", "123");
         assertEquals(ClaimResult.KeyStatus.FRESH, result.keyStatus());
 
-        result = IdempotencyStore.claim("blunt");
+        result = IdempotencyStore.claim("blunt", "123");
         assertEquals(ClaimResult.KeyStatus.IN_PROGRESS, result.keyStatus());
     }
 
@@ -53,7 +53,7 @@ public class IdempotencyStoreTest {
             pool.submit(() -> {
                 try {
                     start.await();
-                    ClaimResult result = IdempotencyStore.claim("blunt");
+                    ClaimResult result = IdempotencyStore.claim("blunt", "123");
                     if (result.keyStatus() == ClaimResult.KeyStatus.FRESH) {
                         winners.getAndAdd(1);
                     }
@@ -75,7 +75,7 @@ public class IdempotencyStoreTest {
 
     @Test
     void completeTest() {
-        ClaimResult result = IdempotencyStore.claim("blunt");
+        ClaimResult result = IdempotencyStore.claim("blunt", "123");
         assertEquals(ClaimResult.KeyStatus.FRESH, result.keyStatus());
 
         boolean complete = IdempotencyStore.complete("blunt", "Hey", result.id());
@@ -94,12 +94,12 @@ public class IdempotencyStoreTest {
         try (Jedis j = RedisClient.get()) {
 
             String redisKey = IdempotencyStore.prefixKey + "blunt";
-            ClaimResult a = IdempotencyStore.claim("blunt");
+            ClaimResult a = IdempotencyStore.claim("blunt", "123");
             assertEquals(ClaimResult.KeyStatus.FRESH, a.keyStatus());
 
             j.del(redisKey);
 
-            ClaimResult b = IdempotencyStore.claim("blunt");
+            ClaimResult b = IdempotencyStore.claim("blunt", "123");
             assertEquals(ClaimResult.KeyStatus.FRESH, b.keyStatus());
 
             boolean aComplete = IdempotencyStore.complete("blunt", "hi", a.id());
@@ -109,9 +109,9 @@ public class IdempotencyStoreTest {
     }
 
     @Test
-    void stopSecondCompleteTest(){
+    void stopSecondCompleteTest() {
 
-        ClaimResult result = IdempotencyStore.claim("blunt");
+        ClaimResult result = IdempotencyStore.claim("blunt", "123");
         assertEquals(ClaimResult.KeyStatus.FRESH, result.keyStatus());
 
         boolean firstComplete = IdempotencyStore.complete("blunt", "hey", result.id());
@@ -122,8 +122,8 @@ public class IdempotencyStoreTest {
     }
 
     @Test
-    void releaseTest(){
-        ClaimResult a = IdempotencyStore.claim("blunt");
+    void releaseTest() {
+        ClaimResult a = IdempotencyStore.claim("blunt", "123");
         assertEquals(ClaimResult.KeyStatus.FRESH, a.keyStatus());
 
         boolean fakeRelease = IdempotencyStore.release("blunt", UUID.randomUUID().toString());
@@ -132,7 +132,7 @@ public class IdempotencyStoreTest {
         boolean aRelease = IdempotencyStore.release("blunt", a.id());
         assertTrue(aRelease);
 
-        ClaimResult b = IdempotencyStore.claim("blunt");
+        ClaimResult b = IdempotencyStore.claim("blunt", "123");
         assertEquals(ClaimResult.KeyStatus.FRESH, b.keyStatus());
 
         boolean bComplete1 = IdempotencyStore.complete("blunt", "hey", b.id());
@@ -144,8 +144,28 @@ public class IdempotencyStoreTest {
         boolean bComplete2 = IdempotencyStore.complete("blunt", "bye", b.id());
         assertFalse(bComplete2);
 
-        ClaimResult c = IdempotencyStore.claim("blunt");
+        ClaimResult c = IdempotencyStore.claim("blunt", "123");
         assertEquals("hey", c.result());
         assertEquals(ClaimResult.KeyStatus.COMPLETED, c.keyStatus());
+    }
+
+    @Test
+    void sameKeyDifferentRequestsTest() {
+        ClaimResult a = IdempotencyStore.claim("blunt", "123");
+        assertEquals(ClaimResult.KeyStatus.FRESH, a.keyStatus());
+
+        ClaimResult b = IdempotencyStore.claim("blunt", "456");
+        assertEquals(ClaimResult.KeyStatus.MISMATCH, b.keyStatus());
+
+        boolean aComplete = IdempotencyStore.complete("blunt", "hey", a.id());
+        assertTrue(aComplete);
+
+        ClaimResult c = IdempotencyStore.claim("blunt", "123");
+        assertEquals(ClaimResult.KeyStatus.COMPLETED, c.keyStatus());
+        assertEquals("hey", c.result());
+
+        ClaimResult d = IdempotencyStore.claim("blunt", "456");
+        assertEquals(ClaimResult.KeyStatus.MISMATCH, d.keyStatus());
+        assertEquals("", d.result());
     }
 }
