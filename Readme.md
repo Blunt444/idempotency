@@ -15,8 +15,6 @@ an idempotency key, the client sends the same key on every retry and the server 
 - Wrap a value that contains spaces in a single or double quotes.
 - To include one kind of quote, wrap the value in the other kind: `"hi 'how'"` or `'hi "how"'` 
 
-
-
 # Commands
 Type these at the **idempotency>** prompt. Use **exit** or **quit** to leave.
 

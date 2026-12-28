@@ -13,10 +13,12 @@ public class Claim implements Runnable {
     private String key;
     @Option(names = {"-b", "--body"}, required = true)
     private String body;
+    @Option(names = {"-u", "--user"}, required = true)
+    private String user;
 
     @Override
     public void run() {
-        ClaimResult result = IdempotencyStore.claim(key, body);
+        ClaimResult result = IdempotencyStore.claim(key, body, user);
 
         System.out.println("Status: " + result.keyStatus() + " ,Result: "
                 + (result.result().isBlank() && !(result.keyStatus() == ClaimResult.KeyStatus.COMPLETED)

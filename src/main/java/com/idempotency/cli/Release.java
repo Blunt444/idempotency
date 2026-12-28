@@ -12,10 +12,12 @@ public class Release implements Runnable{
     private String key;
     @Option(names = {"-t", "--token"}, required = true)
     private String token;
+    @Option(names= {"-u", "--user"}, required = true)
+    String user;
 
     @Override
     public void run(){
-        boolean isRelesed = IdempotencyStore.release(key, token);
+        boolean isRelesed = IdempotencyStore.release(key, token, user);
         System.out.println((!isRelesed ? "Failed to release" : "Released the key"));
     }
 }

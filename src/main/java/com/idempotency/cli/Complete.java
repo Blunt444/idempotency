@@ -14,13 +14,13 @@ public class Complete implements Runnable {
     String result;
     @Option(names = { "-t", "--token" }, required = true)
     String token;
+    @Option(names = {"-u", "--user"}, required=true)
+    String user;
 
     @Override
     public void run() {
-        // try(Jedis j = RedisClient.get()){
 
-        // }
-        boolean isCompleted = IdempotencyStore.complete(key, result, token);
+        boolean isCompleted = IdempotencyStore.complete(key, result, token, user);
 
         System.out.println("Status: " + isCompleted);
     }

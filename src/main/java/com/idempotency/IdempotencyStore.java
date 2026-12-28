@@ -21,9 +21,9 @@ public class IdempotencyStore {
     private static final String completeScript = LoadScript.loadScript("/lua/complete.lua");
     private static final String releaseScript = LoadScript.loadScript("/lua/release.lua");
 
-    public static ClaimResult claim(String key, String body) {
+    public static ClaimResult claim(String key, String body, String user) {
         try (Jedis j = RedisClient.get()) {
-            String redisKey = prefixKey + key;
+            String redisKey = prefixKey + user + ":" + key;
             String id = UUID.randomUUID().toString();
 
             MessageDigest digest;
@@ -49,9 +49,9 @@ public class IdempotencyStore {
         }
     }
 
-    public static boolean complete(String key, String output, String id) {
+    public static boolean complete(String key, String output, String id, String user) {
         try (Jedis j = RedisClient.get()) {
-            String redisKey = prefixKey + key;
+            String redisKey = prefixKey + user + ":" + key;
             Number result = (Number) j.eval(completeScript, List.of(redisKey),
                     List.of(output, String.valueOf(completeExpireIn), id));
 
@@ -59,9 +59,9 @@ public class IdempotencyStore {
         }
     }
 
-    public static boolean release(String key, String id) {
+    public static boolean release(String key, String id, String user) {
         try (Jedis j = RedisClient.get()) {
-            String redisKey = prefixKey + key;
+            String redisKey = prefixKey + user + ":" + key;
             Number result = (Number) j.eval(releaseScript, List.of(redisKey), List.of(id));
 
             return result.longValue() == 1;
