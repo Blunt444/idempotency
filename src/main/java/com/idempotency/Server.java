@@ -36,6 +36,47 @@ public class Server {
             }
         });
 
+        server.createContext("/login", ex -> {
+            String method = ex.getRequestMethod();
+            if (!method.equals("POST")) {
+                try (ex) {
+                    ex.sendResponseHeaders(405, -1);
+                }
+                return;
+            }
+
+            InputStream is = ex.getRequestBody();
+            String body = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+
+            Credentials c;
+
+            try {
+                c = mapper.readValue(body, Credentials.class);
+            } catch (JsonProcessingException e) {
+                send(ex, 400, "bad JSON");
+                return;
+            }
+
+            if (c == null || c.username() == null || c.username().isBlank() || c.password() == null
+                    || c.password().isBlank()) {
+                send(ex, 400, "username and password is required");
+                return;
+            }
+
+            if (!UserStore.validateUsername(c.username())) {
+                send(ex, 400, "invalid username");
+                return;
+            }
+
+            String token = UserStore.login(c.username(), c.password());
+
+            if (token == null || token.isBlank()) {
+                send(ex, 409, "failed to get session token");
+            } else {
+                send(ex, 201, "session token: " + token);
+            }
+        });
+
         server.createContext("/register", ex -> {
             String method = ex.getRequestMethod();
             if (!method.equals("POST")) {
@@ -62,17 +103,16 @@ public class Server {
                 return;
             }
 
-            if(!UserStore.validateUsername(c.username())){
+            if (!UserStore.validateUsername(c.username())) {
                 send(ex, 400, "invalid username");
                 return;
             }
 
             boolean registered = UserStore.register(c.username(), c.password());
 
-            if(registered){
+            if (registered) {
                 send(ex, 201, "registered successfully");
-            }
-            else{
+            } else {
                 send(ex, 409, "username is already taken");
             }
         });
