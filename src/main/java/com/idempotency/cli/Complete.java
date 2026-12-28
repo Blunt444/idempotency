@@ -20,15 +20,13 @@ public class Complete implements Runnable {
 
     @Override
     public void run() {
-
-        boolean validSessionToken = UserStore.validateSessionToken(sessionToken);
-
-        if (!validSessionToken) {
-            System.out.println("Session Token is invalid");
-            return;
-        }
-
+        
         String user = UserStore.getSessionUser(sessionToken);
+
+        if(user == null || user.isBlank()){
+                System.out.println("Session Token is invalid");
+                return;
+        }
 
         boolean isCompleted = IdempotencyStore.complete(key, result, token, user);
 

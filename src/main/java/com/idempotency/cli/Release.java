@@ -19,14 +19,12 @@ public class Release implements Runnable {
     @Override
     public void run() {
 
-        boolean validSessionToken = UserStore.validateSessionToken(sessionToken);
+        String user = UserStore.getSessionUser(sessionToken);
 
-        if (!validSessionToken) {
+        if (user == null || user.isBlank()) {
             System.out.println("Session Token is invalid");
             return;
         }
-
-        String user = UserStore.getSessionUser(sessionToken);
 
         boolean isRelesed = IdempotencyStore.release(key, token, user);
         System.out.println((!isRelesed ? "Failed to release" : "Released the key"));
