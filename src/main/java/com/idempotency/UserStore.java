@@ -1,6 +1,7 @@
 package com.idempotency;
 
 import java.util.List;
+import java.util.UUID;
 
 import com.idempotency.redis.RedisClient;
 
@@ -11,6 +12,7 @@ public class UserStore {
 
     private static final String registerScript = LoadScript.loadScript("/lua/register.lua");
     public final static String prefixKey = "idem:users:";
+    public final static String sessionPrefixKey = "idem:session:";
 
     public static boolean register(String username, String password) {
 
@@ -28,10 +30,10 @@ public class UserStore {
         }
     }
 
-    public static boolean login(String username, String password) {
+    public static String login(String username, String password) {
 
         if (!validateUsername(username)) {
-            return false;
+            return null;
         }
 
         try (Jedis j = RedisClient.get()) {
@@ -39,18 +41,40 @@ public class UserStore {
 
             String cryted = j.get(key);
 
-            if(cryted == null || cryted.isBlank()){
-                return false;
+            if (cryted == null || cryted.isBlank()) {
+                return null;
             }
 
             BCrypt.Result result = BCrypt.verifyer().verify(password.toCharArray(), cryted);
 
-            return result.verified;
+            if (result.verified) {
+                String sessionToken = UUID.randomUUID().toString();
+                j.setex(sessionPrefixKey + sessionToken, 300, username);
+                return sessionToken;
+            }
+            return null;
         }
     }
 
     public static boolean validateUsername(String username) {
-        if(username == null || username.isBlank()) return false;
+        if (username == null || username.isBlank())
+            return false;
         return !username.contains(":");
+    }
+
+    public static boolean validateSessionToken(String token) {
+        try (Jedis j = RedisClient.get()) {
+            String key = sessionPrefixKey + token;
+            boolean exists = j.exists(key);
+
+            return exists;
+        }
+    }
+
+    public static String getSessionUser(String token) {
+        try (Jedis j = RedisClient.get()) {
+            String key = sessionPrefixKey + token;
+            return j.get(key);
+        }
     }
 }

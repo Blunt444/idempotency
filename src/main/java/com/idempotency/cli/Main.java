@@ -8,7 +8,7 @@ import com.idempotency.redis.RedisClient;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
 
-@Command(name = "Idempotency", subcommands = {Claim.class, Complete.class, Release.class})
+@Command(name = "Idempotency", subcommands = {Claim.class, Complete.class, Release.class, Login.class, Register.class})
 public class Main {
     public final static Scanner sc = new Scanner(System.in);
     
